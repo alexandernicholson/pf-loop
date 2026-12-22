@@ -1,0 +1,144 @@
+\begin{thebibliography}{10}
+
+\bibitem{cheng2026engram}
+Xin Cheng, Rui Tian, Wangding Zeng, Damai Dai, Qinyu Chen, Bingxuan Wang,
+  Zhenda Xie, Kezhao Huang, Xingkai Yu, Chengqi Deng, Shangyan Zhou, Chenggang
+  Zhao, Zhewen Hao, Yukun Li, Han Zhang, Zhengyan Zhang, Yixu Wei, M.~Y. Xu,
+  Huishuai Zhang, Dongyan Zhao, and Wenfeng Liang.
+\newblock Conditional memory via scalable lookup: A new axis of sparsity for
+  large language models.
+\newblock {\em arXiv preprint arXiv:2601.07372}, January 2026.
+
+\bibitem{allenzhu2025canon}
+Zeyuan Allen-Zhu.
+\newblock Physics of language models: Part 4.1, architecture design and the
+  magic of {Canon} layers.
+\newblock {\em arXiv preprint arXiv:2512.17351}, December 2025.
+
+\bibitem{loshchilov2025ngpt}
+Ilya Loshchilov, Cheng-Ping Hsieh, Simeng Sun, and Boris Ginsburg.
+\newblock {nGPT}: Normalized transformer with representation learning on the
+  hypersphere.
+\newblock In {\em International Conference on Learning Representations (ICLR)},
+  2025.
+
+\bibitem{press2022alibi}
+Ofir Press, Noah~A. Smith, and Mike Lewis.
+\newblock Train short, test long: Attention with linear biases enables input
+  length extrapolation.
+\newblock In {\em International Conference on Learning Representations (ICLR)},
+  2022.
+
+\bibitem{luo2026deltaattnres}
+Cheng Luo, Zefan Cai, and Junjie Hu.
+\newblock Delta attention residuals.
+\newblock {\em arXiv preprint arXiv:2605.18855}, May 2026.
+
+\bibitem{zhu2025ouro}
+Rui-Jie Zhu, Zixuan Wang, Kai Hua, Tianyu Zhang, Ziniu Li, Haoran Que, Boyi
+  Wei, Zixin Wen, Fan Yin, He~Xing, Lu~Li, Jiajun Shi, Kaijing Ma, Shanda Li,
+  Taylor Kergan, Andrew Smith, Xingwei Qu, Mude Hui, Bohong Wu, Qiyang Min,
+  Hongzhi Huang, Xun Zhou, Wei Ye, Jiaheng Liu, Jian Yang, Yunfeng Shi,
+  Chenghua Lin, Enduo Zhao, Tianle Cai, Ge~Zhang, Wenhao Huang, Yoshua Bengio,
+  and Jason Eshraghian.
+\newblock Scaling latent reasoning via looped language models.
+\newblock {\em arXiv preprint arXiv:2510.25741}, October 2025.
+
+\bibitem{gneiting2007strictly}
+Tilmann Gneiting and Adrian~E. Raftery.
+\newblock Strictly proper scoring rules, prediction, and estimation.
+\newblock {\em Journal of the American Statistical Association},
+  102(477):359--378, 2007.
+
+\bibitem{lafferty2001crf}
+John Lafferty, Andrew McCallum, and Fernando Pereira.
+\newblock Conditional random fields: Probabilistic models for segmenting and
+  labeling sequence data.
+\newblock In {\em International Conference on Machine Learning (ICML)}, 2001.
+
+\bibitem{kimiteam2026attnres}
+{Kimi Team}, Guangyu Chen, Yu~Zhang, Jianlin Su, and Weixin Xu.
+\newblock Attention residuals.
+\newblock {\em arXiv preprint arXiv:2603.15031}, March 2026.
+
+\bibitem{wang2026artrl}
+Yichuan Wang, Zhifei Li, Fangzhou Zhao, Jiacheng Zhu, Shuhua Yu, Tianyu Liu,
+  Davide Italiano, Ravi Netravali, Tri Dao, Alex Dimakis, Ion Stoica, Matei
+  Zaharia, and Joseph~E. Gonzalez.
+\newblock {ArtRL}: Adaptively rewriting tasks online for agentic {RL}.
+\newblock {\em arXiv preprint arXiv:2612.21970}, December 2026.
+
+\bibitem{angelopoulos2023conformal}
+Anastasios~N. Angelopoulos and Stephen Bates.
+\newblock A gentle introduction to conformal prediction and distribution-free
+  uncertainty quantification.
+\newblock {\em Foundations and Trends in Machine Learning}, 16(4):494--591,
+  2023.
+
+\bibitem{nvidia2025glinerpii}
+{NVIDIA}.
+\newblock {Nemotron-PII} (2025), \texttt{nvidia/gliner-PII} ({Oct} 2025), and
+  {Nemotron-PII-Japan} ({Oct} 2026).
+\newblock \url{https://huggingface.co/nvidia/gliner-PII}, 2026.
+
+\bibitem{ai4privacy2024masking300k}
+{ai4privacy}.
+\newblock {PII-Masking-300k}: Multilingual personally identifiable information
+  dataset.
+\newblock \url{https://huggingface.co/datasets/ai4privacy/pii-masking-300k},
+  2024.
+
+\bibitem{gretel2024financepii}
+{Gretel AI}.
+\newblock Synthetic {PII} finance multilingual dataset.
+\newblock
+  \url{https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual},
+  2024.
+
+\bibitem{savkin2025spy}
+Maksim Savkin, Timur Ionov, and Vasily Konovalov.
+\newblock {SPY}: Enhancing privacy with synthetic {PII} detection dataset.
+\newblock In {\em Proceedings of the 2025 Conference of the Nations of the
+  Americas Chapter of the Association for Computational Linguistics: Human
+  Language Technologies (Volume 4: Student Research Workshop)}, 2025.
+
+\bibitem{yun2021creddata}
+Jaehoon Yun, Seokmin Choi, Younghan Lee, Oleksandr Sokol, Wonseok Shim, Artak
+  Melkonyan, and Dmytro Kuzmenko.
+\newblock Project {CredData}: A dataset of credentials for research.
+\newblock Samsung Research, \url{https://github.com/Samsung/CredData}, 2021.
+
+\bibitem{openai2026privacyfilter}
+{OpenAI}.
+\newblock Privacy filter (\texttt{openai/privacy-filter}): Model card and
+  8-class {PII} redaction specification.
+\newblock \url{https://github.com/openai/privacy-filter}, April 2026.
+
+\bibitem{microsoft2025presidio}
+{Microsoft}.
+\newblock Microsoft {Presidio} analyzer (v2.2.359).
+\newblock \url{https://github.com/microsoft/presidio}, July 2025.
+
+\bibitem{iiiorg2024piiranha}
+{iiiorg}.
+\newblock {Piiranha} v1: Multilingual personal information detection.
+\newblock
+  \url{https://huggingface.co/iiiorg/piiranha-v1-detect-personal-information},
+  September 2024.
+
+\bibitem{horizon2026piiredactor}
+{Horizon Labs}.
+\newblock \texttt{Horizon-Labs/pii-redactor-small}.
+\newblock \url{https://huggingface.co/Horizon-Labs/pii-redactor-small},
+  September 2026.
+
+\bibitem{zaratiana2025gliner2}
+Urchade Zaratiana, Gil Pasternak, Oliver Boyd, George Hurn-Maloney, and Ash
+  Lewis.
+\newblock {GLiNER2}: An efficient multi-task information extraction system with
+  schema-driven interface.
+\newblock {\em arXiv preprint arXiv:2507.18546}, July 2025.
+\newblock Multilingual {PII} checkpoint
+  \texttt{fastino/gliner2-privacy-filter-PII-multi} released May 2026.
+
+\end{thebibliography}

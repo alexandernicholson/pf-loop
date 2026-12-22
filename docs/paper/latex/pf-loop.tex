@@ -1,0 +1,476 @@
+% !TEX program = pdflatex
+% arXiv-ready single-column LaTeX technical report for pf-Loop (draft-v3)
+% Styled after NVIDIA Nemotron 3.5 Bolt (11/26) & DeepSeek Engram (07/26).
+% Compiles cleanly with both arXiv pdflatex and local tectonic.
+\documentclass[10pt,letterpaper]{article}
+
+% --- Engine-safe encoding & typography (arXiv pdflatex + local tectonic) ---
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{mathpazo}
+  \usepackage[scaled=0.90]{helvet}
+  \usepackage[scaled=0.84]{inconsolata}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Palatino}{\setmainfont{Palatino}}{\setmainfont{Georgia}}
+  \IfFontExistsTF{Avenir Next}{\setsansfont[Scale=0.88]{Avenir Next}}{\setsansfont{Helvetica Neue}}
+  \IfFontExistsTF{Menlo}{\setmonofont[Scale=0.82]{Menlo}}{\setmonofont{Courier New}}
+\fi
+
+% --- Standard arXiv packages ---
+\usepackage[letterpaper,top=18mm,bottom=18mm,left=23mm,right=23mm,headheight=13pt,headsep=5.5mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{multicol}
+\usepackage{fancyhdr}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks,colorlinks=true,citecolor=magmaPurple,linkcolor=magmaPurple,urlcolor=magmaPurple]{hyperref}
+
+% --- Palette (Magma accents, NVIDIA Nemotron 3.5 / DeepSeek clean white layout) ---
+\definecolor{magmaPurple}{RGB}{112,30,116}
+\definecolor{magmaCrimson}{RGB}{204,58,96}
+\definecolor{inkDark}{RGB}{22,18,30}
+\definecolor{inkMuted}{RGB}{96,90,110}
+\definecolor{eqBg}{RGB}{248,245,251}
+\definecolor{absBg}{RGB}{250,247,253}
+\definecolor{ruleGray}{RGB}{208,202,218}
+
+% --- Running header & footer (NVIDIA Nemotron 3.5 style) ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\sffamily\scriptsize\color{inkMuted}pf-Loop: Adaptive Looped Span Tagging for Sub-Millisecond PII Redaction}
+\fancyfoot[R]{\sffamily\scriptsize\color{inkMuted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ruleGray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{ruleGray}\leaders\hrule height \footrulewidth\hfill}}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \fancyfoot[L]{\sffamily\scriptsize\color{inkMuted}$^*$All latency, throughput, and training measurements were taken on a single Apple M4 Max (128\,GB unified memory).}
+  \fancyfoot[R]{\sffamily\scriptsize\color{inkMuted}\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \renewcommand{\footrule}{\hbox to\headwidth{\color{ruleGray}\leaders\hrule height \footrulewidth\hfill}}
+}
+
+% --- Industry-standard compact academic typography (matching NVIDIA / DeepSeek scale) ---
+\titleformat{\section}{\sffamily\bfseries\normalsize\color{inkDark}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 1.5pt}{3.5pt}
+\titleformat{\subsection}{\sffamily\bfseries\small\color{inkDark}}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt plus 1.5pt minus 1pt}{2pt}
+
+\DeclareCaptionLabelSeparator{pipe}{\,$\vert$\,}
+\captionsetup{font={footnotesize},labelfont={bf},labelsep=pipe,skip=4pt}
+\setlist[itemize]{leftmargin=1.3em,itemsep=1.5pt,topsep=3pt,parsep=0pt}
+
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.10}
+\clubpenalty=10000
+\widowpenalty=10000
+\hyphenpenalty=600
+\exhyphenpenalty=1000
+\doublehyphendemerits=10000
+\sloppy
+
+\newcommand{\code}[1]{\texttt{\footnotesize #1}}
+\newcommand{\pfloop}{\mbox{\texttt{pf-Loop}}}
+\newcommand{\mcore}{\mbox{150M-A5.5M}}
+\newcommand{\mzero}{\mbox{150M-A1.6M}}
+\newcommand{\mopf}{\mbox{1.4B-A51M}}
+\newcommand{\ci}[1]{\textcolor{inkMuted}{\scriptsize(#1)}}
+\newcommand{\snd}[1]{\underline{#1}}
+
+% Highlighted centered equation box
+\newcommand{\eqbox}[1]{%
+  \par\vspace{3pt}\noindent
+  \colorbox{eqBg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{\centering\vspace{3pt}#1\vspace{3pt}}%
+  }\par\vspace{4pt}%
+}
+
+\begin{document}
+\fontsize{9.4}{12.4}\selectfont
+\thispagestyle{firstpage}
+
+% =============================================================================
+% NVIDIA NEMOTRON 3.5 BOLT-STYLE PAGE 1: BRAND BAR, TITLE, UNBOXED ABSTRACT, HERO FIG 1
+% =============================================================================
+\noindent
+\begin{minipage}[c]{0.60\textwidth}
+  \raisebox{-0.22\height}{\includegraphics[height=16pt]{figs/fig-logo.pdf}}\hspace{5pt}%
+  {\sffamily\bfseries\fontsize{10.5}{12}\selectfont\color{inkDark}pf-Loop}\hspace{4pt}%
+  {\sffamily\fontsize{8.2}{10}\selectfont\color{inkMuted}Technical Report}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.35\textwidth}
+  \raggedleft
+  {\sffamily\fontsize{8.2}{10}\selectfont\color{inkMuted}December 2026}
+\end{minipage}
+
+\vspace{4pt}
+{\color{magmaPurple}\hrule height 0.8pt}
+\vspace{10pt}
+
+{\sffamily\bfseries\fontsize{14.2}{17.5}\selectfont\color{magmaPurple}%
+  pf-Loop: Adaptive Looped Span Tagging for Sub-Millisecond PII Redaction\par}
+
+\vspace{5pt}
+{\sffamily\bfseries\fontsize{9.6}{12}\selectfont\color{inkDark} Alexander Nicholson}\hspace{4pt}%
+{\sffamily\fontsize{8.4}{10.5}\selectfont\color{inkMuted}$\cdot$\hspace{4pt}Independent Research\hspace{4pt}$\cdot$\hspace{4pt}\url{https://github.com/alexandernicholson/pf-loop}\par}
+
+\vspace{9pt}
+
+% --- ABSTRACT ---
+{\setlength{\fboxsep}{5.5pt}%
+\noindent\colorbox{absBg}{%
+  \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    {\sffamily\bfseries\small\color{magmaPurple}Abstract}\par\vspace{2pt}%
+    Production PII redaction faces an asymmetric workload: most tokens in prompts and code are benign, yet static matchers miss contextual spans while billion-parameter models spend uniform compute on every token.
+    We introduce \pfloop{} (\mcore{}; \mzero{} at $k{=}0$), decoupling $\mathcal{O}(1)$ lexical memory (embeddings, INT8 Engram N-grams, and deterministic verifiers) from conditional segment-level recurrent depth across $k \in \{0,1,2,4,8\}$, with four zero-runtime-cost objectives that prevent loop collapse.
+    Across eight strictly unseen benchmarks (67,157 documents, zero training overlap), \pfloop{} reaches 92.5--92.6\% 5-suite macro Strict F1 at 359--401k\,tok/s (default \code{strict}/\code{fast}; $+27.2$ to $+69.0$\,pp over six open rule/spaCy and 141M--1.4B neural detectors in official harnesses, and 82.3--82.4\% across all eight suites) and scales to 1.83M\,tok/s at 89.5\% (\code{ultra}, Direct ANE + Metal $k{=}0$; $29\times$ native C/SME2 \code{OpenAI PF}, $39\times$ matched PyTorch MPS, and $5{,}407\times$ official \code{opf}).$^*$%
+  }%
+}}\par
+\vspace{-2pt}
+
+% =============================================================================
+% SECTION 1: INTRODUCTION & TWO-AXIS SPARSITY ARCHITECTURE
+% =============================================================================
+\section{Introduction \& two-axis sparsity}
+\label{sec:arch}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{figs/fig-pareto-wide.pdf}
+  \caption{Five-suite macro Strict F1 vs.\ \code{o200k\_base} throughput across open PII detectors on identical splits, connecting each baseline's generic evaluation ($\circ$) to its official harness ($\bullet$); matched PyTorch MPS results for \pfloop{} appear in \mbox{[Appendix~\ref{app:comp}]}.}
+  \label{fig:pareto}
+\end{figure}
+
+Standard dense encoders spend attention and MLP FLOPs memorizing surface lexical patterns such as common names, domains, and credential prefixes. Following the \emph{conditional memory} paradigm~\cite{cheng2026engram} (separating pattern storage in constant-time lookup tables from contextual reasoning), \pfloop{} (\mcore{}: 149.7M total, 5.52M active) offloads lexical recall into zero-FLOP $\mathcal{O}(1)$ tables so an SRAM-resident recurrent core (11.0\,MB FP16; two shared width-384 blocks with 1,024-dim SwiGLU, non-dilated Canon depthwise convolutions~\cite{allenzhu2025canon}, and six $d_{\mathrm{head}}{=}64$ element-wise gated attention heads) focuses exclusively on contextual disambiguation (Figure~\ref{fig:arch} and Table~\ref{tab:arch}).
+
+Reusing shared weights up to eight times in FP16 risks norm drift and attention dilution. Normalized hypersphere updates~\cite{loshchilov2025ngpt}, $h \leftarrow \mathrm{norm}(h + \alpha(\mathrm{norm}(u) - h))$ with $\alpha \in [0.01, 0.50]$, unweighted Q/K/V RMSNorm, loop-1 ($k{=}1$) value residuals, ALiBi~\cite{press2022alibi}, $30\tanh(z/30)$ soft-capping, and \code{Delta-AttnRes}~\cite{luo2026deltaattnres} (softmax routing over $[h_0, \Delta_1, \dots, \Delta_k]$, $\Delta_s{=}h_s{-}h_{s-1}$) keep activations bounded. Inside each block, element-wise output-gated attention with short bidirectional Canon depthwise convolutions ($k \in \{3,5,7\}$) mixes local syntax while attenuating benign context. Eight deterministic verifier signals $s_{\mathrm{det}} \in \mathbb{R}^8$ (Luhn, IBAN, JWT/PEM/prefixes, entropy, decoy flags) fuse with 64-dim hash-indexed Engram vectors via a factored gate before each loop so structural cues inform attention, while a non-dilated $k{=}0$ prelude (\mzero{}, 3.2\,MB FP16) executes attention-free on Apple Neural Engine SRAM.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.77\linewidth]{figs/fig-arch.pdf}
+  \caption{\pfloop{} architecture and execution flow across $\mathcal{O}(1)$ lookup tables, $s_{\mathrm{det}}$ verifiers, attention-free $k{=}0$ (\code{ultra}) and adaptive $k{=}1..8$ (\code{turbo}/\code{fast}/\code{strict}/\code{deep}) recurrent loops, and optional span refinement.}
+  \label{fig:arch}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize\sffamily
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+\textbf{Component} & \textbf{Params} & \textbf{Footprint (MB)} & \textbf{Execution / active} \\
+\midrule
+Folded token + orthographic embeddings (200K$\times$384) & 76.82M & 153.6 & CPU $\mathcal{O}(1)$ \\
+8-head INT8 Engram N-gram table (1M$\times$64) & 67.11M & 69.2 & CPU $\mathcal{O}(1)$ \\
+Prelude non-dilated Canon conv + SwiGLU + pre-gate & 1.40M & 2.8 & ANE / GPU \\
+$2\times$ shared GatedAttn + Canon + ValRes + SwiGLU core & 3.86M & 7.7 & GPU \\
+Gates, step shifts, Delta-AttnRes, factored head & 0.25M & 0.5 & ANE / GPU \\
+33-state BIOES CRF + span refiner & 0.26M & 1.1 & CPU \\
+\midrule
+\textbf{Total / active (\mcore{}; $k{=}0$: \mzero{})} & \textbf{149.7M} & \textbf{234.9} & \textbf{5.52M (1.59M)} \\
+\bottomrule
+\end{tabular*}
+\caption{Parameter and neural weight footprint of \pfloop{} (active core sums rows 3--5 to 5.52M unrounded; $k{=}0$ activates 1.59M / 3.2\,MB comprising row 3 plus the 0.19M factored head; full deployed package is 254.8\,MB including tokenizer assets, lookup tables, and four compiled \code{.mlmodelc} ANE plans).}
+\label{tab:arch}
+\end{table}
+
+% =============================================================================
+% SECTION 2: ADAPTIVE LOOPING & SEGMENT EARLY EXIT
+% =============================================================================
+\section{Adaptive looping \& segment early exit}
+\label{sec:collapse}
+
+Recurrent depth ($k{=}2..8$) justifies its computational overhead only when later iterations refine uncertain representations rather than repeating earlier states. Under uniform per-loop supervision, early iterations rapidly fit frequent patterns while deeper loops receive redundant gradients and stagnate (a uniform-loss ablation on 2,000 calibration documents regresses $-6$ spans from $k{=}2{\to}4$ and yields $0$ net span gain overall). The four zero-inference-cost anti-collapse objectives in Section~\ref{sec:training} convert stagnation into monotonic refinement on the same 2,000 calibration documents ($89.2\% \to 93.1\% \to 93.4\% \to 93.6\%$ exact span F1 across $k{=}0{\to}1{\to}2{\to}4$: $+45$ net spans from $k{=}1{\to}2$ and $+27$ from $k{=}2{\to}4$, eliminating 74 false positives while Stage 2 extends the deep tail to $k{=}8$ for ambiguous long-context documents).
+
+\textbf{Segment-level early exit \& FFD compaction.} Even inside mixed batches, most packed document segments contain either clean text or high-confidence surface spans resolved in the first pass. After the initial depth pass ($k{=}0$ in \code{fast}; $k{=}1$ in \code{strict}/\code{deep}), a lightweight Ouro exit gate~\cite{zhu2025ouro} predicts per-token exit confidence $p_{\mathrm{exit}}$ alongside PII probability $p_{\mathrm{pii}}$. Any segment whose maximum PII probability falls below a clean cutoff (with sufficient exit confidence) or whose minimum exit probability satisfies $\min_t p_{\mathrm{exit}} \ge \tau$ exits immediately. Uncertain segments are repacked in VRAM via First-Fit Decreasing (FFD) bin packing with 5-token zero-masked gaps so deeper loops ($k{=}1{\to}2$, $k{=}1{\to}4$, or $k{=}1{\to}4{\to}8$) execute dense attention strictly over escalated segments with zero Stage-1 recomputation (matching uncompacted execution within $1.2{\times}10^{-5}$ probability MAE).
+
+\clearpage
+% =============================================================================
+% SECTION 3: THREE-STAGE TRAINING, CALIBRATION & LOOP SCALING
+% =============================================================================
+\section{Three-stage training, calibration \& loop scaling}
+\label{sec:training}
+
+\eqbox{\small$\mathcal{L} = \sum_{k \in \mathcal{K}} w_k \big(\ell_k^{\mathrm{NLL}} + \lambda_b \ell_k^{\mathrm{pres}} + \lambda_t \ell_k^{\mathrm{type}} + \mathbf{1}_{k \ge 1}\ell_k^{\mathrm{CRF}} + \mathbf{1}_{k \ge 1}\lambda_m \mathcal{L}_{k}^{\mathrm{mono}}\big) + \lambda_s \mathcal{L}_{\mathrm{stag}} - \lambda_e H(\bar{p}_{\mathrm{exit}})$}
+
+\begin{itemize}[itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Stage 1 (Progressive-depth pretraining \& anti-collapse):} 3 epochs $\times$ 450k 256-token windows (1.35M windows, 345M tokens; AdamW cosine, zero weight decay on Engram/norms/biases/scalars; Engram LR $\le 2.0{\times}10^{-4}$) at $k \in \{0,1,2,4\}$ with weighted NLL, proper-scoring presence/type losses ($\lambda_b{=}\lambda_t{=}0.10$)~\cite{gneiting2007strictly}, and log-semiring $33{\times}33$ BIOES CRF~\cite{lafferty2001crf} ($k{\ge}1$) on boundary-repaired segments. Four zero-inference-cost terms prevent collapse: (i) \emph{residual-error boosting} ($1{+}\beta_e \mathbf{1}[\hat{y}_{k-1}{\neq}y]{+}\beta_h H(p_{k-1})$, $\beta_e{=}1.8/2.8/4.0$, $\beta_h{=}0.8/1.2/1.6$ at $k{=}1/2/4$; Stage 2: $1.5/2.5/3.5$, $0.8/1.2/1.5$); (ii) \emph{monotonic hinge} $\lambda_m \mathrm{ReLU}(\ell_k{-}\mathrm{sg}(\ell_{k-1}))$ ($\lambda_m{=}0.20/0.30/0.40$; Stage 2: $0.25/0.35/0.45$); (iii) \emph{\code{Delta-AttnRes} depth dropout} (15\% at $k{=}2$, 25\% at $k{=}4$~\cite{kimiteam2026attnres}); and (iv) \emph{symmetry breaking} (learned step shifts, anti-stagnation $\lambda_s{=}0.04$ on $\mathrm{ReLU}(\cos(u_{\mathrm{last}}, u_2){-}0.85)$ for hard $k{=}2$ tokens, and exit entropy $\lambda_e{=}0.005$).
+  \item \textbf{Stage 2 (Deep tail $k{=}8$, file-scope context \& ArtRL~\cite{wang2026artrl}):} 2 epochs $\times$ 350k dense compiled windows (700k windows, 179M tokens, matching native Metal segment execution) adding 18\% deep-tail $k \in \{6,8\}$ sampling, cross-window header prefixes, and blind-verified ArtRL adversarial rewrites (stripped-context spans, public-vs-private twins, code decoys).
+  \item \textbf{Stage 3 (Span refiner \& risk-targeted exit calibration):} A 0.26M span refiner pools boundary states for optional Tier-3 adjudication (calibrated to pass-through unless \code{--judge-url} is set). Risk-targeted quantile calibration~\cite{angelopoulos2023conformal} on 6,041 disjoint documents selects per-mode clean/exit cutoffs ($\alpha \in \{0.025, 0.015, 0.010\}$ for \code{fast}/\code{strict}/\code{deep}) under safety clamps ($[0.015,0.12]$ clean, $[0.65,0.96]$ exit; $\tau{=}0.65$ for \code{fast}/\code{strict}, $0.78$ for \code{deep}), yielding Table~\ref{tab:modes}.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\footnotesize\sffamily
+\renewcommand{\arraystretch}{1.01}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+\textbf{Model / mode} & \textbf{Budget} & \textbf{Prec} & \textbf{Rec} & \textbf{Over-mask} & \textbf{Char leak} & \textbf{tok/s} \\
+\midrule
+\code{pf-Loop ultra} (ANE+Metal) & $k{=}0$ & 89.6\% & 89.5\% & 0.58\% & 5.4\% & \textbf{1,829k} \\
+\code{pf-Loop turbo} & $k{=}1$ & 91.5\% & \snd{92.9\%} & 0.42\% & \textbf{3.1\%} & \snd{569k} \\
+\code{pf-Loop fast} & $k{=}0{\to}2$ & \textbf{92.4\%} & \snd{92.9\%} & \textbf{0.34\%} & \snd{3.2\%} & 401k \\
+\code{pf-Loop strict} (default) & $k{=}1{\to}4$ & \snd{92.3\%} & \snd{92.9\%} & \snd{0.35\%} & \snd{3.2\%} & 359k \\
+\code{pf-Loop deep} & $k{=}1{\to}8$ & 92.2\% & \textbf{93.0\%} & 0.36\% & \textbf{3.1\%} & 253k \\
+\code{OpenAI PF} (native C/SME2) & fixed & 50.8\% & 61.5\% & 9.37\% & 18.5\% & 63.1k \\
+\code{OpenAI PF} (official \code{opf}, MPS) & fixed & 50.8\% & 61.5\% & 9.37\% & 18.5\% & 0.34k \\
+\bottomrule
+\end{tabular*}
+\caption{Operating modes on the 5 core suites (mean \code{o200k\_base} tok/s; best per column in \textbf{bold}, second-best \snd{underlined}).}
+\label{tab:modes}
+\end{table}
+
+\vspace{-3pt}
+\textbf{Error profile \& contextual secret scaling.} Under \code{strict}, seven of eight classes exceed 95\% recall, with misses concentrated in bare \code{person} names (9\% miss-to-\code{O}; Figure~\ref{fig:diagnostics}a). Partitioning \code{Secrets+Clean} (750 secrets) into verifier-covered prefixes (351), prefix-free verifier-blind passwords (285), and two providers purged from training text but retained in $s_{\mathrm{det}}[3]$ (\code{SG.}, \code{npm\_}; 114, testing zero-shot feature transfer) yields 100.0\% byte-mask coverage ($\ge 50\%$ overlap; exact typed \code{secret} recall is 99.6\% in \code{fast}/\code{strict}/\code{deep} and 99.3\% in \code{turbo}, vs.\ 94.0\%/95.8\%/93.0\% and 31.5\% FPR for \code{OpenAI PF}), while deeper loops cut clean-doc FPR from 9.1\% ($k{=}0$) to 5.1--5.2\% (\code{fast}/\code{strict}). Figure~\ref{fig:diagnostics}(b) confirms \code{Delta-AttnRes} spreads mass across all deltas without collapse (9\% $h_0$ on structured IDs vs.\ 30--31\% $\Delta_3{+}\Delta_4$ on contextual \code{secret}/\code{addr}).
+
+\vspace{-2pt}
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.475\textwidth}
+    \includegraphics[width=\linewidth]{figs/fig-confusion.pdf}
+    \vspace{-3pt}
+    {\sffamily\scriptsize\textbf{(a) $9\times 9$ empirical span confusion (\%)}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.475\textwidth}
+    \includegraphics[width=\linewidth]{figs/fig-loop-depth.pdf}
+    \vspace{-3pt}
+    {\sffamily\scriptsize\textbf{(b) Delta-AttnRes depth mass across $k \in \{2,4\}$ (\%)}}
+  \end{minipage}
+  \caption{(a) Row-normalized span confusion (\%) on the 5 core suites (22,384 gold spans; row \code{O}: class split of 722 false positives). (b) \code{Delta-AttnRes} softmax weight (\%) over base state $h_0$ and loop deltas $\Delta_1..\Delta_k$ on 2,000 calibration documents.}
+  \label{fig:diagnostics}
+\end{figure}
+
+\clearpage
+% =============================================================================
+% SECTION 4: EIGHT-BENCHMARK EVALUATION
+% =============================================================================
+\section{Eight-benchmark unseen evaluation}
+\label{sec:eval}
+
+Figure~\ref{fig:bench8} and Table~\ref{tab:main} report all five \pfloop{} effort levels scored with shared UTF-8 byte offsets and 1,000-draw document bootstrap 95\% CIs across all 67,157 unseen documents (\textbf{Strict}: exact start, end, and class; \textbf{Relax}: same class, char IoU $\ge 0.50$; \textbf{Char leak}: unmasked gold PII share). Attention-free \code{ultra} ($k{=}0$) beats \code{OpenAI PF} on six of eight suites ($+21.0$\,pp all-8 macro, 78.0\% vs.\ 57.0\%), \code{turbo} ($k{=}1$) beats it on all eight (82.3\%), and adaptive deeper loops (\code{fast}/\code{strict}/\code{deep}) reach 82.3--82.4\% all-8 ($+25.3$ to $+25.4$\,pp) and 92.5--92.6\% 5-core ($+37.8$ to $+37.9$\,pp). Standard PII suites (\code{Nemotron-PII-EN/JP}~\cite{nvidia2025glinerpii} at 97.5--99.3\%, \code{PII-Mask-300k}~\cite{ai4privacy2024masking300k} at 96.7\% Typed Token F1) near saturation; headroom concentrates in OOD splits (\code{Gretel-Finance}~\cite{gretel2024financepii}, \code{SPY}$^\dagger$~\cite{savkin2025spy}, and \code{CredData-35}~\cite{yun2021creddata}, where \code{turbo} beats \code{OpenAI PF} at 57.1\% vs.\ 56.7\% while \code{strict} trades generic-literal recall, 45.2\% vs.\ 18.6\% leak, for $4.5\times$ lower over-masking at 0.45\% vs.\ 2.05\% and 4.3\% vs.\ 7.0\% FPR).
+
+\vspace{-2pt}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.77\linewidth]{figs/fig-bench-8.pdf}
+  \caption{Strict F1 (\%) across all eight unseen benchmarks comparing all five \code{pf-Loop} effort levels (\code{ultra} $\to$ \code{deep}) against \code{OpenAI privacy-filter} (\mopf{} MoE); annotations above bars report exact unrounded default \code{strict} gain ($\Delta$\,pp) over \code{OpenAI PF}.}
+  \label{fig:bench8}
+\end{figure}
+
+\vspace{-3pt}
+\begin{table}[H]
+\centering
+\scriptsize\sffamily
+\renewcommand{\arraystretch}{1.02}
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+\textbf{Unseen benchmark (docs)} & \textbf{ultra} & \textbf{turbo} & \textbf{fast} & \textbf{strict (95\% CI)} & \textbf{deep} & \textbf{OpenAI PF} & \textbf{Relax} & \textbf{Leak} & \textbf{FPR} \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Part A: Five core frozen benchmarks (used in Figure~\ref{fig:pareto} and Appendix~\ref{app:comp})}} \\
+ai4privacy-300k (1.5K) & 87.7 & \textbf{92.3} & \snd{92.2} & \textbf{92.3} \ci{91.3--93.1} & \textbf{92.3} & 83.9 & 96.1 & 2.4 & 4.9 \\
+Nemotron-PII-EN (1.5K) & 94.7 & \snd{97.4} & \snd{97.4} & \textbf{97.5} \ci{97.1--97.9} & \textbf{97.5} & 71.3 & 98.5 & 0.7 & 4.0 \\
+Nemotron-PII-JP (1K) & \snd{96.7} & \textbf{99.3} & \textbf{99.3} & \textbf{99.3} \ci{99.0--99.5} & \textbf{99.3} & 36.8 & 99.9 & 0.0 & \ci{0 clean} \\
+Gretel-Finance (1K) & 73.7 & \snd{78.4} & \textbf{78.9} & \textbf{78.9} \ci{77.1--80.6} & \textbf{78.9} & 45.3 & 85.2 & 12.9 & 9.8 \\
+Secrets+Clean (1.5K) & 94.6 & 93.3 & \textbf{95.1} & \snd{94.8} \ci{93.4--96.2} & 94.6 & 36.3 & 95.5 & 0.0 & 5.2 \\
+Macro (5 core suites) & 89.5 & 92.1 & \textbf{92.6} & \snd{92.5}\phantom{ \ci{93.4--96.2}} & \snd{92.5} & 54.7 & 95.0 & 3.2 & 6.0 \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Part B: Large-scale multilingual, repository-secret \& zero-shot OOD benchmarks}} \\
+PII-Mask-300k 6-lang (47.7K) & 83.6 & \snd{86.6} & \textbf{86.7} & \textbf{86.7} \ci{86.5--87.0} & \textbf{86.7} & 85.4 & 91.3 & 2.3 & 7.8 \\
+CredData-35 repos (4.2K) & 42.3 & \textbf{57.1} & 55.9 & 55.2 \ci{52.3--58.2} & 55.1 & \snd{56.7} & 62.5 & 45.2 & 4.3 \\
+SPY zero-shot$^\dagger$ (8.7K) & 51.3 & \textbf{54.2} & \snd{54.0} & 53.9 \ci{53.6--54.1} & 53.9 & 40.6 & 55.5 & 16.1 & \ci{0 clean} \\
+\midrule
+Macro (all 8 unseen) & 78.0 & \snd{82.3} & \textbf{82.4} & \snd{82.3}\phantom{ \ci{53.6--54.1}} & \snd{82.3} & 57.0 & 85.6 & 10.0 & 6.0 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Eight-benchmark unseen Strict F1 (\%) across all five \code{pf-Loop} effort levels (\code{ultra} $k{=}0$, \code{turbo} $k{=}1$, \code{fast} $k{=}0{\to}2$, default \code{strict} $k{=}1{\to}4$, \code{deep} $k{=}1{\to}8$) vs.\ \code{OpenAI privacy-filter} (04/26; macros computed from exact unrounded per-suite scores; best Strict F1 per row in \textbf{bold}, second-best \snd{underlined}). Rightmost three columns report default \code{strict} Relax F1, Char leak, and Clean FPR (\ci{0 clean}: no zero-PII docs; over-masking is 0.01\% on \code{Nemotron-PII-JP} and 6.07\% on \code{SPY}$^\dagger$, where $^\dagger$labels only Faker-injected values and \code{OpenAI PF} records 14.4\% Char leak at 6.52\% over-masking).}
+\label{tab:main}
+\end{table}
+
+% =============================================================================
+% SECTION 5: CLEAN CORPUS & ZERO-LEAKAGE GUARD
+% =============================================================================
+\section{Clean corpus \& zero-leakage guard}
+\label{sec:corpus}
+
+Public PII aggregators often combine conflicting label schemas that degrade boundary precision, and unfiltered web collection risks evaluation leakage. We curate a 4-bucket corpus of 1,274,607 documents aligned to the 8 canonical classes~\cite{openai2026privacyfilter}: (1) harmonized open permissive PII across six EU languages, Japanese, financial filings, and permissive code repositories; (2) verified clean negative documents filtered by both regex and model screening; (3) active-learning real-world multi-domain documents; and (4) blind-verified ArtRL adversarial rewrites plus deterministic multi-window header-context counterfactuals. An automated leakage guard verifies 0.00\% exact NFKC SHA-256 hash, repository/entity-group, verbatim gold-secret, and 32-permutation 32-bit MinHash LSH ($J \ge 0.80$) overlap across all eight unseen evaluation suites and calibration splits.
+
+\clearpage
+% =============================================================================
+% SECTION 6: HETEROGENEOUS RUNTIME & ADAPTIVE METAL
+% =============================================================================
+\section{Heterogeneous runtime \& adaptive Metal}
+\label{sec:runtime}
+
+Single-request redaction is dispatch- and wakeup-bound, whereas concurrent batches are compute-bound. A single zero-dependency C/Objective-C engine routes each regime to its optimal Apple Silicon accelerator (Figure~\ref{fig:runtime} and Table~\ref{tab:latency}):
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{figs/fig-runtime.pdf}
+  \caption{Heterogeneous runtime routing across CPU frontend, Direct ANE + Metal ($k{=}0$ \code{ultra}), and Metal GPU ($k{=}1..8$ \code{turbo}--\code{deep} with FFD active-segment compaction).}
+  \label{fig:runtime}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{CPU frontend:} an in-house C \code{o200k\_base} tokenizer sustains 218M\,tok/s across 12 threads with exact byte parity, feeding $\mathcal{O}(1)$ mmap table lookups, deterministic $s_{\mathrm{det}}$ features, and a sparse 33-state BIOES Viterbi decoder.
+  \item \textbf{Direct ANE + Metal $k{=}0$ Tier 1:} removing dilated convolutions enables the \mzero{} $k{=}0$ prelude to execute directly over IOSurface on Apple Neural Engine SRAM for single requests (0.54\,ms p50, ${\sim}0.3$\,ms neural pass, $\mathrm{prob\_MAE}{=}1.94{\times}10^{-5}$ vs.\ PyTorch), while large batches ($n_{\mathrm{win}}{\ge}32$) run concurrent Direct ANE ($B{=}16$) + Metal GPU ($B{=}128$) work-stealing at 1.83M\,tok/s mean across the 5 core suites (up to 2.57--3.00M\,tok/s on long documents).
+  \item \textbf{Fused Metal Tier 2 ($k{=}1..8$):} load-time folding of unit-norm RMSNorms and Canon center taps ($3{+}5k$ fewer norm dispatches), \code{simdgroup\_matrix} Flash-Gated-Attention, and zero-recompute VRAM continuation with FFD active-segment compaction and multi-tier $k{=}1{\to}4{\to}8$ exits match fixed-depth PyTorch within $\le 0.02$\,pp macro Strict F1 across $k{\ge}1$ ($\mathrm{prob\_MAE}{\le}1.2{\times}10^{-5}$); segment-level exit in \code{fast} adds $+0.67$\,pp on \code{Secrets+Clean} over window-level PyTorch evaluation, and Direct ANE FP16 \code{ultra} stays within $\le 0.21$\,pp per suite.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\footnotesize\sffamily
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+\textbf{Mode (single request, $C{=}1$)} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{Mean (ms)} \\
+\midrule
+\code{pf-Loop ultra} (Direct ANE, $k{=}0$) & \textbf{0.54} & \textbf{1.36} & \textbf{1.86} & \textbf{0.64} \\
+\code{pf-Loop deep} ($k{=}1{\to}8$) & \snd{1.74} & 8.59 & 9.72 & 3.19 \\
+\code{pf-Loop strict} ($k{=}1{\to}4$) & 2.19 & 7.38 & 8.83 & 3.17 \\
+\code{pf-Loop turbo} ($k{=}1$) & 2.29 & \snd{4.59} & \snd{6.14} & \snd{2.49} \\
+\code{pf-Loop fast} ($k{=}0{\to}2$) & 3.60 & 6.34 & 8.40 & 3.21 \\
+\code{OpenAI PF} (native C/SME2) & 8.61 & 12.92 & 15.57 & 8.57 \\
+\code{OpenAI PF} (official \code{opf}, MPS) & 336.7 & 1,224.9 & 1,376.8 & 490.9 \\
+\bottomrule
+\end{tabular*}
+\caption{End-to-end single-request latency (ms) on 200 disjoint calibration documents (median 122 tok; \pfloop{} and native C/SME2 \code{OpenAI PF} via localhost HTTP \code{/redact}, keep-alive, zero batching delay; official \code{OPF.redact} timed directly on MPS with \code{OPF\_MOE\_TRITON=0} on a 25-doc slice; \code{fast} runs entirely on Metal GPU with two sequential command-buffer round-trips ($k{=}0$ exit check then $k{=}1..2$) on PII-bearing documents, whereas \code{turbo}/\code{strict}/\code{deep} share a single $k{=}1$ Metal pass on early-exit documents with minor p50 ordering reflecting run-to-run jitter; best per column in \textbf{bold}, second-best \snd{underlined}).}
+\label{tab:latency}
+\end{table}
+
+% =============================================================================
+% SECTION 7: CONCLUSION
+% =============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Decoupling $\mathcal{O}(1)$ lexical memory from conditional segment-level recurrent depth enables a \mcore{} model (\mzero{} at $k{=}0$) to outperform rule/spaCy and 141M--1.4B neural PII detectors in both accuracy and throughput while achieving sub-millisecond single-request latency (0.54\,ms p50) on consumer Apple Silicon. Because standard synthetic PII benchmarks now approach saturation, future work targets challenging out-of-distribution domains, repository-scale secret recall without over-masking, and tighter multilingual entity boundary precision.
+
+\clearpage
+% =============================================================================
+% COMPACT 2-COLUMN REFERENCES
+% =============================================================================
+\section*{References}
+\renewcommand{\section}[2]{}% suppress duplicate bib heading
+\begin{multicols}{2}
+\bibliographystyle{unsrt}
+{\fontsize{6.4}{7.5}\selectfont\raggedright
+\setlength{\bibsep}{0.9pt}
+\bibliography{pf-loop}
+}
+\end{multicols}
+
+% =============================================================================
+% APPENDICES
+% =============================================================================
+\vspace{2pt}
+% Restore \section cleanly for Appendices
+\makeatletter
+\renewcommand\section{\@startsection {section}{1}{\z@}%
+                                   {-10pt \@plus -2pt \@minus -1.5pt}%
+                                   {3.5pt}%
+                                   {\sffamily\bfseries\normalsize\color{inkDark}}}
+\makeatother
+\appendix
+
+\section{Competitor protocol \& unified 5-suite scores}
+\label{app:comp}
+
+All baselines in Figure~\ref{fig:pareto} are evaluated locally on identical frozen splits with shared UTF-8 byte offsets and \code{o200k\_base} throughput excluding model load time. To separate architectural speed from harness quality, Table~\ref{tab:comp} evaluates every detector under both a generic baseline (\textbf{Part A}: PyTorch MPS or 1-core CPU, plotted as hollow markers $\circ$ for baselines in Figure~\ref{fig:pareto}, alongside matched \pfloop{} PyTorch MPS FP16 rows) and its own official or fastest native harness (\textbf{Part B}: solid markers $\bullet$; exact per-model settings listed in the Harness column).
+
+\begin{table}[H]
+\centering
+\scriptsize\sffamily
+\renewcommand{\arraystretch}{1.02}
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrlrrrrr@{}}
+\toprule
+\textbf{Model (release)} & \textbf{Params} & \textbf{Harness \& 8-class mapping} & \textbf{Strict F1} & \textbf{Relax F1} & \textbf{Rec} & \textbf{Leak} & \textbf{tok/s} \\
+\midrule
+\multicolumn{8}{@{}l}{\textit{Part A: Generic PyTorch MPS / 1-core CPU baseline (exact per-model dtype and batch size noted)}} \\
+\code{Microsoft Presidio (07/25)}~\cite{microsoft2025presidio} & rules+spaCy & 1-core \code{analyze()} (CPU); 16 types, no secret & 22.9\% & 26.5\% & 26.4\% & 58.0\% & 21.3k \\
+\code{iiiorg Piiranha-v1 (09/24)}~\cite{iiiorg2024piiranha} & 278.2M & mDeBERTa-v3 trunc-512 (MPS FP16, $B{=}32$); 17 tags & 44.7\% & 54.3\% & 40.8\% & 52.2\% & 11.4k \\
+\code{Horizon pii-redactor-sm (09/26)}~\cite{horizon2026piiredactor} & 140.7M & mmBERT-small generic argmax (MPS FP16, $B{=}32$) & 47.3\% & 51.8\% & 66.9\% & 17.5\% & 37.2k \\
+\code{OpenAI privacy-filter (04/26)}~\cite{openai2026privacyfilter} & \mopf{} & 8L MoE (MPS FP16, $B{=}32$); native 8-class & 54.7\% & 62.6\% & 61.5\% & 18.5\% & 14.1k \\
+\code{Fastino GLiNER2-PII (05/26)}~\cite{zaratiana2025gliner2} & 307.1M & GLiNER2 10 generic prompts (MPS FP32, $B{=}1$, 2048-ch) & 54.8\% & 56.8\% & 47.5\% & 49.1\% & 5.4k \\
+\code{NVIDIA GLiNER-PII (10/25)}~\cite{nvidia2025glinerpii} & 445.5M & UniEncoder 10 generic prompts (MPS FP32, $B{=}16$, 2048-ch) & 59.5\% & 64.0\% & 59.1\% & 37.0\% & 2.2k \\
+\code{pf-Loop ultra ($k{=}0$)} & \mzero{} & PyTorch MPS FP16 (folded, $B{=}64$); 8-class CRF & 89.4\% & 92.6\% & \snd{89.4\%} & 5.4\% & \textbf{548.5k} \\
+\code{pf-Loop turbo ($k{=}1$)} & \mcore{} & PyTorch MPS FP16 (folded, $B{=}64$); 8-class CRF & \snd{92.2\%} & \snd{94.8\%} & \textbf{92.9\%} & \textbf{3.1\%} & \snd{224.3k} \\
+\code{pf-Loop strict ($k{=}1{\to}4$)} & \mcore{} & PyTorch MPS FP16 ($k{=}1{\to}4$, $B{=}64$); 8-class CRF & \textbf{92.6\%} & \textbf{95.1\%} & \textbf{92.9\%} & \snd{3.2\%} & 116.1k \\
+\midrule
+\multicolumn{8}{@{}l}{\textit{Part B: Each detector in its own official / fastest native harness}} \\
+\code{Microsoft Presidio (07/25)}~\cite{microsoft2025presidio} & rules+spaCy & 8-core \code{BatchAnalyzerEngine} + \code{has\_conflict} & 23.6\% & 27.4\% & 25.4\% & 58.0\% & 228.5k \\
+\code{iiiorg Piiranha-v1 (09/24)}~\cite{iiiorg2024piiranha} & 278.2M & Official 256-tok sliding chunk, sorted MPS & 45.0\% & 54.5\% & 41.1\% & 51.8\% & 21.7k \\
+\code{Horizon pii-redactor-sm (09/26)}~\cite{horizon2026piiredactor} & 140.7M & Official \code{PIIRedactor} (\code{bf16}, stride 128, \code{thr=0.5}) & 54.1\% & 58.6\% & 70.8\% & 16.2\% & 68.0k \\
+\code{OpenAI privacy-filter (04/26)}~\cite{openai2026privacyfilter} & \mopf{} & Official \code{opf} (\code{OPF\_MOE\_TRITON=0}, MPS); 8-class & 54.7\% & 62.6\% & 61.5\% & 18.5\% & 0.34k \\
+\code{OpenAI privacy-filter (04/26)}~\cite{openai2026privacyfilter} & \mopf{} & Native C/SME2 (\code{./pf --no-loop}); 8-class & 54.7\% & 62.6\% & 61.5\% & 18.5\% & 63.1k \\
+\code{Fastino GLiNER2-PII (05/26)}~\cite{zaratiana2025gliner2} & 307.1M & Official 42 snake\_case labels, chunk 384 (MPS) & 57.2\% & 59.0\% & 73.3\% & 27.4\% & 3.0k \\
+\code{NVIDIA GLiNER-PII (10/25)}~\cite{nvidia2025glinerpii} & 445.5M & Official 54 Nemotron labels, \code{thr=0.3}, chunk 384 & 65.3\% & 68.4\% & 70.4\% & 27.3\% & 1.3k \\
+\code{pf-Loop deep ($k{=}1{\to}8$)} & \mcore{} & Native Metal GPU; 8-class CRF & \snd{92.5\%} & \snd{95.0\%} & \textbf{93.0\%} & \textbf{3.1\%} & 253.4k \\
+\code{pf-Loop strict ($k{=}1{\to}4$, default)} & \mcore{} & Native Metal GPU; 8-class CRF & \snd{92.5\%} & \snd{95.0\%} & \snd{92.9\%} & \snd{3.2\%} & 359.1k \\
+\code{pf-Loop fast ($k{=}0{\to}2$)} & \mcore{} & Native Metal GPU; 8-class CRF & \textbf{92.6\%} & \textbf{95.1\%} & \snd{92.9\%} & \snd{3.2\%} & 401.3k \\
+\code{pf-Loop turbo ($k{=}1$)} & \mcore{} & Native Metal GPU; 8-class CRF & 92.1\% & 94.8\% & \snd{92.9\%} & \textbf{3.1\%} & \snd{568.9k} \\
+\code{pf-Loop ultra ($k{=}0$)} & \mzero{} & Direct ANE + Metal ($n_{\mathrm{win}}{\ge}32$); 8-class CRF & 89.5\% & 92.6\% & 89.5\% & 5.4\% & \textbf{1,829k} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Unified 5-suite macro evaluation comparing every model in both a generic baseline (Part A; \pfloop{} $B{=}64{\times}256$ matches 16K-token batch budget) and its own official or fastest native harness (Part B; native C/SME2 \code{OpenAI PF} isolates architectural speedup at $5.7\times$ \code{strict} / $29.0\times$ \code{ultra}). Official \code{opf} speed (0.34k\,tok/s) is timed on a 20-doc slice with accuracy carried from identical weights; native \code{./pf} reports forward speed (218M\,tok/s C tokenizer adds ${\approx}0.1\%$) while Python harnesses include framework tokenization. Best per column within each part in \textbf{bold}, second-best \snd{underlined}.}
+\label{tab:comp}
+\end{table}
+
+\clearpage
+\section{OpenAI Model Card token-level benchmarks}
+\label{app:openai}
+
+Direct token-level comparison using OpenAI's official evaluation protocol (\code{o200k\_base} tokens, Typed 8-class F1, and Binary PII-Any F1; Figure~\ref{fig:openai} and Table~\ref{tab:openai}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figs/fig-openai-langs.pdf}
+  \caption{Typed 8-class token F1 (\%) across all six \code{PII-Masking-300k} languages and zero-shot \code{SPY}$^\dagger$ (\code{pf-Loop strict} vs.\ \code{OpenAI PF}; $^\dagger$labels only Faker-injected values).}
+  \label{fig:openai}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\scriptsize\sffamily
+\renewcommand{\arraystretch}{1.04}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{OpenAI evaluation split (docs)} & \textbf{pf-Loop strict Typed} & \textbf{OpenAI PF Typed} & \textbf{$\Delta$} & \textbf{pf-Loop strict Bin} & \textbf{OpenAI PF Bin} & \textbf{$\Delta$} \\
+\midrule
+PII-Mask-300k $\cdot$ English (7,946) & \textbf{97.0\%} & \snd{94.1\%} & $+2.9$ & \textbf{97.5\%} & \snd{95.1\%} & $+2.4$ \\
+PII-Mask-300k $\cdot$ German (8,120) & \textbf{96.9\%} & \snd{94.2\%} & $+2.7$ & \textbf{97.5\%} & \snd{95.0\%} & $+2.5$ \\
+PII-Mask-300k $\cdot$ French (8,413) & \textbf{97.1\%} & \snd{94.1\%} & $+3.0$ & \textbf{97.5\%} & \snd{94.8\%} & $+2.7$ \\
+PII-Mask-300k $\cdot$ Spanish (7,816) & \textbf{97.2\%} & \snd{94.4\%} & $+2.8$ & \textbf{97.6\%} & \snd{95.1\%} & $+2.5$ \\
+PII-Mask-300k $\cdot$ Italian (7,976) & \textbf{96.3\%} & \snd{93.5\%} & $+2.8$ & \textbf{96.9\%} & \snd{94.6\%} & $+2.3$ \\
+PII-Mask-300k $\cdot$ Dutch (7,457) & \textbf{95.8\%} & \snd{92.1\%} & $+3.7$ & \textbf{96.5\%} & \snd{93.6\%} & $+2.9$ \\
+\midrule
+PII-Mask-300k $\cdot$ 6-Lang Overall (47,728) & \textbf{96.7\%} & \snd{93.8\%} & $+2.9$ & \textbf{97.3\%} & \snd{94.7\%} & $+2.6$ \\
+SPY $\cdot$ Zero-Shot Legal+Med (8,688) & \textbf{55.7\%} & \snd{53.2\%} & $+2.5$ & \textbf{56.3\%} & \snd{54.9\%} & $+1.4$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Token-level Typed 8-class F1 and Binary PII-Any F1 on OpenAI's official evaluation benchmarks (\code{pf-Loop strict}; best in \textbf{bold}, runner-up \snd{underlined}).}
+\label{tab:openai}
+\end{table}
+
+\end{document}

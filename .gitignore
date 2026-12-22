@@ -1,0 +1,33 @@
+# Build artifacts
+pf
+*.o
+*.dSYM/
+
+# Model weights & runtime caches
+model/
+*.safetensors
+*.f16
+*.q8
+*.bin
+*.mlmodelc/
+*.tiktoken
+.pf_tk.cache
+
+# Python & training artifacts
+train/.venv/
+train/data/
+train/checkpoints/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# LaTeX build intermediates
+docs/paper/latex/*.aux
+docs/paper/latex/*.log
+docs/paper/latex/*.out
+docs/paper/latex/*.blg
+docs/paper/latex/*.fls
+docs/paper/latex/*.fdb_latexmk
+
+# OS files
+.DS_Store
